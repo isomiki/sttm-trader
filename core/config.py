@@ -17,7 +17,7 @@ TEST_YEAR = TRAINING_YEARS[-1] + 1 if True else None
 NEWS_PUBLISHER = NewsPublisher.KOMMERSANT
 WEEKLY_BOWS_PATH_PARENT = "./data/sttm_weekly_bows"
 STTM_INDICES_PATH_PARENT = "./data/sttm_indices"
-TICKER="MOEX" # TODO: expand to other indices
+TICKER="RTSI"
 
 # Adjust to match the exact date range which the news data covers.
 TRAINING_MIN_DATE = date(2021, 1, 4)

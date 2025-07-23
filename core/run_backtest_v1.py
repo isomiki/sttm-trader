@@ -5,10 +5,10 @@ from datetime import date
 import numpy as np
 from gensim import models
 
-from core.config import LDA_MODELS_PATH_PARENT, NEWS_PUBLISHER
+from core.config import LDA_MODELS_PATH_PARENT, NEWS_PUBLISHER, TRAINING_YEARS
 from core.lib.market_data import load_market_data_excel
 from core.lib.sttm_lda import compute_weekly_topic_vectors, load_sttm_correlation_vector
-from core.lib.topic_modeling.lda import load_news_tokens
+from core.lib.topic_modeling.lda import load_news_tokens, get_year_range_str
 from core.lib.topic_modeling.topic_modeling import build_bows_with_dates
 
 _BACKTEST_YEAR = 2024
@@ -16,12 +16,16 @@ _BACKTEST_TICKER = "RTSI"
 
 
 def _load_data():
-    model_path = os.path.join(LDA_MODELS_PATH_PARENT, NEWS_PUBLISHER.value, f"lda_2021_to_2023.model")
+    years_range = get_year_range_str(TRAINING_YEARS)
+    model_path = os.path.join(LDA_MODELS_PATH_PARENT, NEWS_PUBLISHER.value, f"lda_{years_range}.model")
     lda_model = models.LdaModel.load(model_path)
-    # min_date = date(2024, 1, 4)
     documents = load_news_tokens(NEWS_PUBLISHER, [_BACKTEST_YEAR])
     sttm_correlation_vector = load_sttm_correlation_vector(_BACKTEST_TICKER)
-    market_data = load_market_data_excel(_BACKTEST_TICKER, date(_BACKTEST_YEAR, 1, 1), date(_BACKTEST_YEAR, 12, 31))
+    market_data = load_market_data_excel(
+        _BACKTEST_TICKER,
+        date(_BACKTEST_YEAR, 1, 1),
+        date(_BACKTEST_YEAR, 12, 31)
+    )
     return lda_model, documents, sttm_correlation_vector, market_data
 
 

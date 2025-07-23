@@ -176,5 +176,11 @@ cython_debug/
 # macOS system files
 .DS_Store
 
+# MyStem binary
+core/lib/mystem
+
+# Allow core/lib
+!core/lib/
+
 # Data
 data/

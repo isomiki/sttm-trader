@@ -24,8 +24,6 @@ def _load_data() -> tuple[LdaModel, dict[tuple[int, int], list[list[tuple[int, i
     return lda_model, weekly_bows, market_data
 
 
-# TODO: build STTM indices for all market data, pick top 20% according to granger test
-
 def _calculate_sttm_lda():
     """
     Computes a topic stream and correlates it with market data to build an STTM index.
@@ -36,13 +34,13 @@ def _calculate_sttm_lda():
     logging.info("Calculating topic stream ...")
     weekly_returns = compute_weekly_returns(market_data_daily)
     weekly_topic_vectors = compute_weekly_topic_vectors(weekly_bows, lda_model)
-    topic_matrix, returns, aligned_index = align_weekly_topics_and_returns(weekly_topic_vectors, weekly_returns)
+    weekly_topic_saliances, returns, aligned_index = align_weekly_topics_and_returns(weekly_topic_vectors, weekly_returns)
     logging.info("Calculating correlations ...")
-    correlations = compute_topic_return_correlations(topic_matrix, returns)
+    correlations = compute_topic_return_correlations(weekly_topic_saliances, returns)
     logging.info("Storing STTM correlations vector ...")
     store_sttm_correlation_vector(correlations, TICKER)
     logging.info(f"Storing STTM index for {TICKER} ...")
-    sttm_index = topic_matrix @ correlations
+    sttm_index = weekly_topic_saliances @ correlations
     store_sttm_index(sttm_index, aligned_index, TICKER)
 
     # test_corpus = [dictionary.doc2bow(doc) for _, doc in documents_test] # dictionary used to be corpora.Dictionary(token_lists)

@@ -1,34 +1,36 @@
 import logging
-import os
 
 import nltk
 
-from core.config import RAW_NEWS_PATH_PARENT
-from core.lib.news_data_manager import write_yearly_data
-from core.lib.news_preprocessing import NewsPublisher, process_news_publisher_dir
+from core.config import NEWS_PUBLISHER
+from core.config import TRAINING_MIN_DATE, TRAINING_MAX_DATE
+from core.config import TRAINING_YEARS
+from core.lib.news_preprocessing import process_news_publisher_dir, store_preprocessed_data
+from core.lib.utils import get_year_range_str
 
 logging.basicConfig(level=logging.DEBUG)
 
-LIMIT = 0  # Number of articles to process (used for testing). 0 = no limit.
-
 
 def _preprocess_news():
+    """
+    For each date directory in the news publisher directory, preprocess the articles and store output data.
+    """
     # Download stopwords if not already downloaded
     nltk.download('stopwords')
 
-    # For each news source directory, and each date directory in it, preprocess the articles and write to CSV.
-    dir_list = os.listdir(RAW_NEWS_PATH_PARENT)
-    count = 1
-    for publisher_dir_name in dir_list:
-        logging.info(f"Processing {publisher_dir_name} ({count}/{len(dir_list)})")
-        count += 1
-        news_publisher = None
-        # Check if the news source is familiar so we can apply special parsing
-        if publisher_dir_name in NewsPublisher._value2member_map_:
-            news_publisher = NewsPublisher._value2member_map_[publisher_dir_name]
+    logging.info(f"Processing {NEWS_PUBLISHER.value}")
+    preproc_docs, dictionary, bows, time_inds, weekly_keys = process_news_publisher_dir(NEWS_PUBLISHER,
+                                                                                        TRAINING_MIN_DATE,
+                                                                                        TRAINING_MAX_DATE)
+    print("\n\n")
+    logging.debug("Weekly news keys:")
+    logging.debug(weekly_keys)
 
-        yearly_data = process_news_publisher_dir(publisher_dir_name, news_publisher, LIMIT)
-        write_yearly_data(publisher_dir_name, yearly_data)
+    # Done
+    output_dir = store_preprocessed_data(NEWS_PUBLISHER, preproc_docs, dictionary, bows, time_inds, weekly_keys)
+    years_range = get_year_range_str(TRAINING_YEARS)
+    logging.info(
+        f"Done preprocessing {NEWS_PUBLISHER.value} news data for {years_range}. Stored data files in {output_dir}/")
 
 
 _preprocess_news()

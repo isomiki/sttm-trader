@@ -1,22 +1,28 @@
+import logging
+
 import numpy as np
 import pandas as pd
 from scipy.ndimage.interpolation import shift
 from statsmodels.tsa.stattools import grangercausalitytests, adfuller
 
+logging.basicConfig(level=logging.DEBUG)
 
-def get_granger_casuality(timeSeries, timeSeriesMatrix, params={'stat_test': 'ssr_chi2test',
-                                                                'maxlag': 5,
-                                                                'stationary': True,
-                                                                'ad_fuller_p_value_level': 0.05}):
-    assert timeSeries.shape == (timeSeriesMatrix.shape[0],)
+
+def get_granger_casuality(time_series, time_series_matrix, params={'stat_test': 'ssr_chi2test',
+                                                                   'maxlag': 5,
+                                                                   'stationary': True,
+                                                                   'ad_fuller_p_value_level': 0.05}):
+    logging.info(f"time_series.shape: {time_series.shape}")
+    logging.info(f"time_series_matrix.shape: {time_series_matrix.shape}")
+    assert time_series.shape == (time_series_matrix.shape[0],)
 
     stat_test = params.get('stat_test')
     stationary = params.get('stationary')
     ad_fuller_p_value_level = params.get('ad_fuller_p_value_level')
     maxlag = params.get('maxlag')
 
-    X = timeSeriesMatrix
-    target = timeSeries.values
+    X = time_series_matrix
+    target = time_series.values
 
     nan_inds = np.unique(np.argwhere(np.isnan(target))[:, 0])
     nan_inds = np.append(nan_inds, np.unique(np.argwhere(np.isnan(X))[:, 0]))
@@ -34,6 +40,10 @@ def get_granger_casuality(timeSeries, timeSeriesMatrix, params={'stat_test': 'ss
 
             x1 = (target - shift(target, 1, cval=np.nan))[1:]
             x2 = (X[:, i] - shift(X[:, i], 1, cval=np.nan))[1:]
+            if np.allclose(x1, x1[0]):
+                logging.info(f"Target differenced constant for topic {i}")
+            if np.allclose(x2, x2[0]):
+                logging.info(f"Topic stream differenced constant for topic {i}")
 
             if (adfuller(x1)[1] > ad_fuller_p_value_level) or (adfuller(x2)[1] > ad_fuller_p_value_level):
                 x1 = (x1 - shift(x1, 1, cval=np.nan))[1:]

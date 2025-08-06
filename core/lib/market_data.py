@@ -1,16 +1,15 @@
 import os
 from datetime import date
 
-import numpy as np
 import pandas as pd
 
-from core.config import MARKET_SERIES_PATH_PARENT
+from core.config import MARKET_SERIES_DIR
 
 
 def load_market_data_excel(ticker: str, start_date: date, end_date: date) -> pd.DataFrame:
     file_name = f"{ticker}.xlsx"
-    file_path = os.path.join(MARKET_SERIES_PATH_PARENT, file_name)
-    df = pd.read_excel(file_path, parse_dates=["Date"])
+    file_path = os.path.join(MARKET_SERIES_DIR, file_name)
+    df = pd.read_excel(file_path, parse_dates=["Date"], date_format="%d.%m.%Y")
     df.columns = [col.strip().lower() for col in df.columns]
     # _index = cast(pd.DatetimeIndex, df.index)
 
@@ -35,20 +34,19 @@ def load_market_data_excel(ticker: str, start_date: date, end_date: date) -> pd.
 
 
 def compute_weekly_returns(df: pd.DataFrame) -> pd.Series:
-    df = df.copy()
-
     if df.index.name != 'date':
         raise ValueError("Expected index to be 'date'")
 
-    df['ISO_Year'] = df.index.isocalendar().year
-    df['ISO_Week'] = df.index.isocalendar().week
+    df = df.copy()
+    iso_cal = df.index.isocalendar()
+    df['year'] = iso_cal['year']
+    df['week'] = iso_cal['week']
 
-    grouped = df.groupby(['ISO_Year', 'ISO_Week'])
-    weekly_open = grouped[['open']].apply(lambda x: x.loc[x.index.min()]['open'])
-    weekly_close = grouped[['close']].apply(lambda x: x.loc[x.index.max()]['close'])
+    grouped = df.groupby(['year', 'week'])
+    ohlc = grouped.agg(first_open=('open', 'first'), last_close=('close', 'last'))
 
-    # returns = np.log(weekly_close / weekly_open)
-    returns = np.sign(weekly_close - weekly_open)
-    returns.index.names = ['year', 'week']
+    # returns = np.sign(ohlc['last_close'] - ohlc['first_open'])
+    returns = (ohlc['last_close'] - ohlc['first_open']) / ohlc['first_open']
+    returns.index.name = None
 
     return returns

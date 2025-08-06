@@ -95,11 +95,11 @@ def get_word_stream(d_matrix, topic_model, topic_id, prob_mass=0.3):
     return word_stream, top_words
 
 
-def get_words_significance(time_series, word_stream):
-    assert time_series.shape == (word_stream.shape[0],)
+def get_words_significance(market_series: pd.Series, word_stream):
+    assert market_series.shape == (word_stream.shape[0],)
 
     X = word_stream.copy()
-    target = time_series.values
+    target = market_series.values
 
     nan_inds = np.unique(np.argwhere(np.isnan(target))[:, 0])
     nan_inds = np.append(nan_inds, np.unique(np.argwhere(np.isnan(X))[:, 0]))
@@ -115,27 +115,35 @@ def get_words_significance(time_series, word_stream):
     return corr_p_matrix
 
 
-def get_topics_tonality(bow, dictionary, time_inds, TM_model, timeSeries, params, verbose=False):
-    assert len(time_inds) == len(timeSeries)
+def get_topics_tonality(
+        bow,
+        dictionary,
+        time_inds,
+        topic_model,
+        market_series: pd.Series,
+        params,
+        verbose=False
+) -> tuple[np.ndarray, dict, set]:
+    assert len(time_inds) == len(market_series)
 
     prob_masses = params.get('prob_masses')
     p_value = params.get('p_value')
 
     d_matrix = get_d_matrix(bow, time_inds, dictionary)
-    tonality = np.zeros(TM_model.num_topics)
+    tonality = np.zeros(topic_model.num_topics)
 
     words = set()
     significant_words = {}
 
-    for topic in range(TM_model.num_topics):
-        word_stream, top_words = get_word_stream(d_matrix, TM_model, topic, prob_masses[topic])
+    for topic in range(topic_model.num_topics):
+        word_stream, top_words = get_word_stream(d_matrix, topic_model, topic, prob_masses[topic])
 
         mask = np.array([dictionary[i] not in words for i in top_words])
         masked_top_words = top_words[mask]
         masked_word_stream = word_stream[:, mask]
 
         if masked_top_words.size != 0:
-            corr_p_matrix = get_words_significance(timeSeries, masked_word_stream)
+            corr_p_matrix = get_words_significance(market_series, masked_word_stream)
             significant_ind = np.where(corr_p_matrix[:, 1] < p_value)[0]
 
             words.update([dictionary[i] for i in masked_top_words])
@@ -148,20 +156,20 @@ def get_topics_tonality(bow, dictionary, time_inds, TM_model, timeSeries, params
         signif_top_words = top_words[signif_mask]
         signif_values = signif_values[signif_mask]
 
+        probs = np.array(topic_model.get_topic_terms(topic, topn=len(top_words)))[:, 1][signif_mask]
+        contribution = signif_values * probs
+
+        p_prob = np.sum(np.abs(contribution[contribution >= 0])) / np.sum(np.abs(contribution))
+        n_prob = np.sum(np.abs(contribution[contribution < 0])) / np.sum(np.abs(contribution))
+
         if signif_top_words.size == 0:
             if verbose:
                 print('There are not significant word-correlation. Topic: {}'.format(topic))
-            pProb = 0
-            nProb = 0
+            p_prob = 0
+            n_prob = 0
             continue
 
-        probs = np.array(TM_model.get_topic_terms(topic, topn=len(top_words)))[:, 1][signif_mask]
-        contribution = signif_values * probs
-
-        pProb = np.sum(np.abs(contribution[contribution >= 0])) / np.sum(np.abs(contribution))
-        nProb = np.sum(np.abs(contribution[contribution < 0])) / np.sum(np.abs(contribution))
-
-        tonality[topic] = pProb - nProb
+        tonality[topic] = p_prob - n_prob
 
     return tonality, significant_words, words
 
@@ -188,7 +196,7 @@ def get_dtm_word_stream(d_matrix, dtm_model, topic_id, time_id, dictionary, prob
 
 
 def get_dtm_topics_tonality(share, dtm_model, time_slices, train_dates, params, verbose=False,
-                            rtime='1M'):  # TODO: check correct time interval
+                            rtime='1W'):
     bow = share['bow']
     dictionary = share['dictionary']
 

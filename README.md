@@ -13,7 +13,9 @@ This repo contains code for the article. It includes some limited data as well.
 
 Other directories will be created in `data/` during operation.
 
-## Running the program:
+## How to run this code:
+
+> TODO: add instructions for defining news publisher dirs. Also make it simpler.
 
 `py -m core.run_news_preprocessing` processes your news data and stores output in `data/preprocessed_news/`.
 

@@ -12,7 +12,7 @@ from gensim.models import LdaModel
 from scipy.stats import pearsonr
 from tqdm import tqdm
 
-from core.config import WEEKLY_BOWS_DIR, NEWS_PUBLISHER, STTM_INDICES_DIR, TICKER, TRAINING_YEARS
+from core.config import WEEKLY_BOWS_DIR, NEWS_PUBLISHER, STTM_INDICES_DIR, TRAINING_YEARS, TTS_DIR
 from core.lib.utils import get_year_range_str
 
 logging.basicConfig(level=logging.DEBUG)
@@ -142,12 +142,18 @@ def load_sttm_correlation_vector(ticker: str) -> np.ndarray:
 
 
 def store_sttm_index(
+        ticker: str,
         sttm_index: np.ndarray,
         aligned_returns: pd.Series,
         aligned_keys: list[tuple[int, int]],
+        start_year: int,
+        end_year: int,
 ):
-    years_range_str = get_year_range_str(TRAINING_YEARS)
-    file_path = os.path.join(STTM_INDICES_DIR, f"sttm_index_{TICKER}_{years_range_str}.pkl.gz")
+    # TODO: will probably have to make this yyyy-ww as it expands
+    years_range_str = get_year_range_str(start_year, end_year)
+    dir_path = os.path.join(STTM_INDICES_DIR, years_range_str)
+    os.makedirs(dir_path, exist_ok=True)
+    file_path = os.path.join(dir_path, f"sttm_index_{ticker}.pkl.gz")
     with gzip.open(file_path, 'wb') as f:
         pickle.dump({
             'sttm_index': sttm_index,
@@ -163,7 +169,7 @@ def load_sttm_index(
 ) -> tuple[
     np.ndarray, pd.Series, list[tuple[int, int]]
 ]:
-    years_range_str = get_year_range_str([start_year, end_year])
+    years_range_str = get_year_range_str(start_year, end_year)
     file_path = os.path.join(STTM_INDICES_DIR, f"sttm_index_{ticker}_{years_range_str}.pkl.gz")
 
     with gzip.open(file_path, 'rb') as f:
@@ -190,3 +196,26 @@ def normalize_sttm(raw_sttm: np.ndarray, returns: pd.Series) -> np.ndarray:
     clf.fit(X, y)
 
     return clf.predict_proba(X)[:, 1]
+
+
+def store_tonal_topic_stream(
+        ticker: str,
+        tonal_topic_stream: np.ndarray,
+        start_year: int,
+        end_year: int,
+):
+    years_range_str = get_year_range_str(start_year, end_year)
+    dir_path = os.path.join(TTS_DIR, years_range_str)
+    os.makedirs(dir_path, exist_ok=True)
+    file_path = os.path.join(dir_path, f"tts_{ticker}.npy")
+    np.save(file_path, tonal_topic_stream)
+
+
+def load_tonal_topic_stream(
+        ticker: str,
+        start_year: int,
+        end_year: int
+) -> np.ndarray:
+    years_range_str = get_year_range_str(start_year, end_year)
+    file_path = os.path.join(TTS_DIR, years_range_str, f"tts_{ticker}.npy")
+    return np.load(file_path)

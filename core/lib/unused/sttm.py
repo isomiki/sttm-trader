@@ -159,15 +159,15 @@ def get_topics_tonality(
         probs = np.array(topic_model.get_topic_terms(topic, topn=len(top_words)))[:, 1][signif_mask]
         contribution = signif_values * probs
 
-        p_prob = np.sum(np.abs(contribution[contribution >= 0])) / np.sum(np.abs(contribution))
-        n_prob = np.sum(np.abs(contribution[contribution < 0])) / np.sum(np.abs(contribution))
-
         if signif_top_words.size == 0:
             if verbose:
                 print('There are not significant word-correlation. Topic: {}'.format(topic))
             p_prob = 0
             n_prob = 0
             continue
+
+        p_prob = np.sum(np.abs(contribution[contribution >= 0])) / np.sum(np.abs(contribution))
+        n_prob = np.sum(np.abs(contribution[contribution < 0])) / np.sum(np.abs(contribution))
 
         tonality[topic] = p_prob - n_prob
 

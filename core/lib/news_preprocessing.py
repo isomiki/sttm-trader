@@ -15,7 +15,8 @@ from nltk.corpus import stopwords
 from pymystem3 import Mystem
 from tqdm import tqdm
 
-from core.config import MYSTEM_PATH, RAW_NEWS_DIR, TRAINING_YEARS, PREPROCESSED_NEWS_DIR
+from core.config import MYSTEM_PATH, RAW_NEWS_DIR, TRAINING_YEARS, PREPROCESSED_NEWS_DIR, TRAINING_MIN_DATE, \
+    TRAINING_MAX_DATE
 from core.lib.utils import get_year_range_str
 from core.lib.news_publisher import NewsPublisher
 
@@ -218,8 +219,10 @@ def store_preprocessed_data(
         bows: list[list[tuple[int, int]]],
         time_inds: list[list[int]],
         weekly_keys: list[tuple[int, int]],
+        start_year: int,
+        end_year: int,
 ) -> str:
-    years_range_str = get_year_range_str(TRAINING_YEARS)
+    years_range_str = get_year_range_str(start_year, end_year)
     base_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value)
     docs_dir = os.path.join(base_dir, "docs")
     years_range_dir = os.path.join(base_dir, years_range_str)
@@ -252,14 +255,15 @@ def store_preprocessed_data(
 
 def load_preprocessed_data(
         news_publisher: NewsPublisher,
-        years: list[int],
+        start_year: int,
+        end_year: int,
 ) -> tuple[
     Dictionary,
     list[list[tuple[int, int]]],
     list[list[int]],
     list[tuple[int, int]]
 ]:
-    years_range_str = get_year_range_str(years)
+    years_range_str = get_year_range_str(start_year, end_year)
     base_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value)
     years_dir = os.path.join(base_dir, years_range_str)
     dictionary_path = os.path.join(years_dir, f"dictionary_{years_range_str}.gensim")

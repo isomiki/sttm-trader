@@ -6,10 +6,14 @@ import pandas as pd
 from core.config import MARKET_SERIES_DIR
 
 
-def load_market_data_excel(ticker: str, start_date: date, end_date: date) -> pd.DataFrame:
+def load_market_data(ticker: str, start_date: date, end_date: date) -> pd.DataFrame:
     file_name = f"{ticker}.xlsx"
+    return load_market_data_file(file_name, start_date, end_date)
+
+
+def load_market_data_file(file_name: str, start_date: date, end_date: date) -> pd.DataFrame:
     file_path = os.path.join(MARKET_SERIES_DIR, file_name)
-    df = pd.read_excel(file_path, parse_dates=["Date"], date_format="%d.%m.%Y")
+    df = pd.read_excel(file_path, parse_dates=["Date"], date_format="%d.%m.%Y", engine="openpyxl")
     df.columns = [col.strip().lower() for col in df.columns]
     # _index = cast(pd.DatetimeIndex, df.index)
 

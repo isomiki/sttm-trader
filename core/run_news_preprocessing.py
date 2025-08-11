@@ -4,9 +4,7 @@ import nltk
 
 from core.config import NEWS_PUBLISHER
 from core.config import TRAINING_MIN_DATE, TRAINING_MAX_DATE
-from core.config import TRAINING_YEARS
 from core.lib.news_preprocessing import process_news_publisher_dir, store_preprocessed_data
-from core.lib.utils import get_year_range_str
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -27,10 +25,16 @@ def _preprocess_news():
     logging.debug(weekly_keys)
 
     # Done
-    output_dir = store_preprocessed_data(NEWS_PUBLISHER, preproc_docs, dictionary, bows, time_inds, weekly_keys)
-    years_range = get_year_range_str(TRAINING_YEARS)
+    store_preprocessed_data(NEWS_PUBLISHER,
+                            preproc_docs,
+                            dictionary,
+                            bows,
+                            time_inds,
+                            weekly_keys,
+                            TRAINING_MIN_DATE.year,
+                            TRAINING_MAX_DATE.year)
     logging.info(
-        f"Done preprocessing {NEWS_PUBLISHER.value} news data for {years_range}. Stored data files in {output_dir}/")
+        f"Done preprocessing {NEWS_PUBLISHER.value} news data.")
 
 
 _preprocess_news()

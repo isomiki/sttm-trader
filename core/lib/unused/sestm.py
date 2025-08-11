@@ -1,5 +1,5 @@
+import logging
 import multiprocessing as mp
-import warnings
 from copy import deepcopy
 from itertools import repeat
 from pathlib import Path
@@ -11,12 +11,14 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.stats import spearmanr
 
-from core.lib.unused.text_features import TextFeatures
+from core.lib.text_features import TextFeatures
 from core.lib.unused.utils import access_via_nd_index
 from core.lib.unused.utils import add_date_if_not_present, to_date
 from core.lib.unused.utils import between_dates
 from core.lib.unused.utils import time_series_split
 from core.lib.unused.utils import transform_to_rank
+
+logging.basicConfig(level=logging.INFO)
 
 
 class SESTM:
@@ -127,7 +129,7 @@ def model_topics(word_counts, returns, fi, alpha=0.1, drop_neutral=False):
     if nmess < ncharged:
         idx, alpha = _define_alpha(nmess, fi)
         idx = np.sort(idx)
-        warnings.warn(
+        logging.warning(
             f'Number of messages ({nmess}) is less than number of sentiment charged words'
             f'({ncharged}). Using alpha={alpha}')
     else:

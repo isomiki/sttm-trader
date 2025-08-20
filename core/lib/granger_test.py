@@ -18,7 +18,7 @@ def get_granger_casuality(time_series, time_series_matrix, params={'stat_test': 
 
     stat_test = params.get('stat_test')
     stationary = params.get('stationary')
-    ad_fuller_p_value_level = params.get('ad_fuller_p_value_level')
+    # ad_fuller_p_value_level = params.get('ad_fuller_p_value_level')
     maxlag = params.get('maxlag')
 
     X = time_series_matrix

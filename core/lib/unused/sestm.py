@@ -11,7 +11,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.stats import spearmanr
 
-from core.lib.text_features import TextFeatures
+from core.lib.unused.text_features import TextFeatures
 from core.lib.unused.utils import access_via_nd_index
 from core.lib.unused.utils import add_date_if_not_present, to_date
 from core.lib.unused.utils import between_dates

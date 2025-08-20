@@ -1,6 +1,5 @@
 # Returns values from a 1D array/list `arr` at the multi-dimensional indices `idx`.
 # This is used to retrieve tokens or tones for each row of indices in `define_sentiment_charged_tokens`.
-from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -90,4 +89,3 @@ def to_date_preserve(dt):
 # Normalize datetime to midnight (effectively keeping only date).
 def to_date(dt):
     return pd.to_datetime(dt).dt.normalize()
-

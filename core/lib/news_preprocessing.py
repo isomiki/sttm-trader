@@ -15,10 +15,9 @@ from nltk.corpus import stopwords
 from pymystem3 import Mystem
 from tqdm import tqdm
 
-from core.config import MYSTEM_PATH, RAW_NEWS_DIR, TRAINING_YEARS, PREPROCESSED_NEWS_DIR, TRAINING_MIN_DATE, \
-    TRAINING_MAX_DATE
-from core.lib.utils import get_year_range_str
+from core.config import MYSTEM_PATH, RAW_NEWS_DIR, PREPROCESSED_NEWS_DIR
 from core.lib.news_publisher import NewsPublisher
+from core.lib.utils import get_year_range_str
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -41,38 +40,14 @@ def read_file_lines(file_path):
     return [line.rstrip('\n') for line in lines if line.strip()]
 
 
-# def merge_lines_with_periods(lines) -> str:
-#     for i, line in enumerate(lines):
-#         if not line.endswith('.'):
-#             lines[i] = line + '.'
-#     return " ".join(lines)
-
-
 def parse_article(lines) -> str:
-    """
-    Parse generic article. Join all lines into one string.
-    """
-    # clean_lines = [line.strip() for line in lines if line.strip()]
-    # return merge_lines_with_periods(clean_lines)
     return " ".join(line.strip() for line in lines if line.strip())
 
 
 def parse_kommersant_article(lines) -> str:
-    """
-    Parse kommersant.ru article. Skip the first line and join the rest into one string.
-    Expected format:
-    - line 0 = datetime
-    - line 1 = title
-    - line 2 optional = subtitle
-    - rest = article
-    """
     if len(lines) < 2:
-        # Empty article only has time on one line
         return ""
 
-    # Join all lines except first, add periods if absent.
-    # clean_lines = [line.strip() for line in lines[1:] if line.strip()]
-    # return merge_lines_with_periods(clean_lines)
     return " ".join(line.strip() for line in lines[1:] if line.strip())
 
 
@@ -84,9 +59,6 @@ def lemmatize_text_mystem(text: str) -> list:
 
 
 def normalize_and_filter_tokens(tokens: list[str]) -> list[str]:
-    """
-    Normalizes tokens by stripping whitespace, filtering out non-Cyrillic words, punctuation, and stopwords.
-    """
     pattern = re.compile(r'^[а-яё]+$')
 
     return [
@@ -97,11 +69,8 @@ def normalize_and_filter_tokens(tokens: list[str]) -> list[str]:
 
 def preprocess_news_file(
         file_path: str,
-        news_publisher: Optional[NewsPublisher]
+        news_publisher: Optional[NewsPublisher],
 ) -> tuple[str, list[str]] or None:
-    """
-    Generate an entry for a raw news file.
-    """
     date_str = extract_date_from_path(file_path)
     if date_str is None:
         return None
@@ -117,35 +86,16 @@ def preprocess_news_file(
 
     lemmas = lemmatize_text_mystem(article_text)
     normalized_tokens = normalize_and_filter_tokens(lemmas)
-    # normalized_text = " ".join(normalized_tokens)
 
     return date_str, normalized_tokens
 
 
-def build_bows_with_inds(
-        documents: list[tuple[date, list[str]]]
+def filter_docs(
+        documents: list[tuple[date, list[str]]],
 ) -> tuple[
     Dictionary,
-    list[list[tuple[int, int]]],
-    list[list[int]],
-    list[tuple[int, int]]
+    list[tuple[date, list[str]]],
 ]:
-    """
-    Construct a filtered Gensim dictionary and bag-of-words representations
-    from tokenized documents with associated dates.
-
-    Filter out tokens not meeting frequency thresholds. Group documents by date
-    to produce time step indices for temporal modeling.
-
-    Args:
-        documents: List of (date, tokens) tuples, where tokens is a list of preprocessed words.
-
-    Returns:
-        - dictionary: Gensim Dictionary filtered with `filter_extremes`.
-        - bows: Bag-of-words vectors for all filtered documents.
-        - time_inds: List of lists, where each sublist contains indices of documents
-                     in `bows` that share the same date, sorted chronologically.
-    """
     token_lists = [tokens for _, tokens in documents]
     dictionary = Dictionary(token_lists)
     dictionary.filter_extremes(no_below=5, no_above=0.5)
@@ -156,6 +106,17 @@ def build_bows_with_inds(
         if any(t in dictionary.token2id for t in tokens)
     ]
 
+    return dictionary, filtered_docs
+
+
+def build_bows_with_inds(
+        dictionary: Dictionary,
+        filtered_docs: list[tuple[date, list[str]]],
+) -> tuple[
+    list[list[tuple[int, int]]],
+    list[list[int]],
+    list[tuple[int, int]]
+]:
     bows: list[list[tuple[int, int]]] = []
     time_inds: list[list[int]] = []
     date_to_docs = defaultdict(list)
@@ -170,29 +131,35 @@ def build_bows_with_inds(
         bows.extend(docs)
         weekly_keys.append(year_week)
 
-    return dictionary, bows, time_inds, weekly_keys
+    return bows, time_inds, weekly_keys
 
 
-def process_news_publisher_dir(
+def bulk_process_news(
         news_publisher: NewsPublisher,
         min_date: Optional[date] = None,
         max_date: Optional[date] = None,
-) -> tuple[
-    list[tuple[date, list[str]]],
-    Dictionary,
-    list[list[tuple[int, int]]],
-    list[list[int]],
-    list[tuple[int, int]]
-]:
+) -> list[tuple[date, list[str]]]:
+    logging.info(f"Processing {news_publisher.value} news from {min_date} to {max_date}")
     publisher_dir_name = news_publisher.value
-    raw_data_dir = os.path.join(RAW_NEWS_DIR, publisher_dir_name)
+    base_dir = os.path.join(RAW_NEWS_DIR, publisher_dir_name)
     all_docs: list[tuple[date, list[str]]] = []
 
-    for news_by_date_dir in tqdm(os.listdir(raw_data_dir)):
-        date_path = os.path.join(raw_data_dir, news_by_date_dir)
-        if not os.path.isdir(date_path):
+    filtered_dirs = []
+    for date_dir in os.listdir(base_dir):
+        try:
+            d = datetime.strptime(date_dir, "%Y-%m-%d").date()
+        except ValueError:
             continue
 
+        if (min_date is not None and d < min_date) or (max_date is not None and d > max_date):
+            continue
+
+        filtered_dirs.append(date_dir)
+
+    for date_dir in tqdm(filtered_dirs):
+        date_path = os.path.join(base_dir, date_dir)
+        if not os.path.isdir(date_path):
+            continue
         files = [f for f in os.listdir(date_path) if f.endswith('.txt')]
 
         with ThreadPoolExecutor() as executor:
@@ -207,12 +174,10 @@ def process_news_publisher_dir(
                 if (min_date is None or min_date <= d) and (max_date is None or d <= max_date):
                     all_docs.append((d, tokens))
 
-    dictionary, bows, time_inds, weekly_keys = build_bows_with_inds(all_docs)
-
-    return all_docs, dictionary, bows, time_inds, weekly_keys
+    return all_docs
 
 
-def store_preprocessed_data(
+def store_preprocessed_news(
         news_publisher: NewsPublisher,
         docs: list[tuple[date, list[str]]],
         dictionary: Dictionary,
@@ -235,25 +200,25 @@ def store_preprocessed_data(
         with open(doc_path, "wb") as f:
             pickle.dump(tokens, f)
 
-    dictionary_path = os.path.join(years_range_dir, f"dictionary_{years_range_str}.gensim")
+    dictionary_path = os.path.join(years_range_dir, f"dictionary.gensim")
     dictionary.save(dictionary_path)
 
-    bows_path = os.path.join(years_range_dir, f"bows_{years_range_str}.pkl")
+    bows_path = os.path.join(years_range_dir, f"bows.pkl")
     with open(bows_path, "wb") as f:
         pickle.dump(bows, f)
 
-    time_inds_path = os.path.join(years_range_dir, f"time_inds_{years_range_str}.json")
+    time_inds_path = os.path.join(years_range_dir, f"time_inds.json")
     with open(time_inds_path, "w") as f:
         json.dump(time_inds, f)
 
-    weekly_keys_path = os.path.join(years_range_dir, f"weekly_keys_{years_range_str}.json")
+    weekly_keys_path = os.path.join(years_range_dir, f"weekly_keys.json")
     with open(weekly_keys_path, "w") as f:
         json.dump(weekly_keys, f)
 
     return base_dir
 
 
-def load_preprocessed_data(
+def load_preprocessed_news(
         news_publisher: NewsPublisher,
         start_year: int,
         end_year: int,
@@ -266,10 +231,10 @@ def load_preprocessed_data(
     years_range_str = get_year_range_str(start_year, end_year)
     base_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value)
     years_dir = os.path.join(base_dir, years_range_str)
-    dictionary_path = os.path.join(years_dir, f"dictionary_{years_range_str}.gensim")
-    bows_path = os.path.join(years_dir, f"bows_{years_range_str}.pkl")
-    time_inds_path = os.path.join(years_dir, f"time_inds_{years_range_str}.json")
-    weekly_keys_path = os.path.join(years_dir, f"weekly_keys_{years_range_str}.json")
+    dictionary_path = os.path.join(years_dir, f"dictionary.gensim")
+    bows_path = os.path.join(years_dir, f"bows.pkl")
+    time_inds_path = os.path.join(years_dir, f"time_inds.json")
+    weekly_keys_path = os.path.join(years_dir, f"weekly_keys.json")
 
     dictionary = cast(Dictionary, Dictionary.load(dictionary_path))
     if not isinstance(dictionary, Dictionary):

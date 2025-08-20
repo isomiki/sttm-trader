@@ -122,7 +122,7 @@ def get_topics_tonality(
         topic_model,
         market_series: pd.Series,
         params,
-        verbose=False
+        verbose=False,
 ) -> tuple[np.ndarray, dict, set]:
     assert len(time_inds) == len(market_series)
 

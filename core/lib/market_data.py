@@ -17,7 +17,6 @@ def load_market_data_file(file_name: str, start_date: date, end_date: date) -> p
     df.columns = [col.strip().lower() for col in df.columns]
     # _index = cast(pd.DatetimeIndex, df.index)
 
-    # Convert numeric columns except 'volume'
     for col in df.columns:
         if col != "volume" and col != "date":
             df[col] = (

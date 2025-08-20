@@ -2,74 +2,23 @@ import gzip
 import logging
 import os
 import pickle
-from collections import defaultdict
-from datetime import date
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from gensim.models import LdaModel
+from scipy.optimize import curve_fit
 from scipy.stats import pearsonr
 from tqdm import tqdm
 
-from core.config import WEEKLY_BOWS_DIR, NEWS_PUBLISHER, STTM_INDICES_DIR, TRAINING_YEARS, TTS_DIR
+from core.config import STTM_INDICES_DIR, TTS_DIR, TOPIC_TONALITIES_DIR
+from core.lib.sttm import get_topic_stream
 from core.lib.utils import get_year_range_str
-
-logging.basicConfig(level=logging.DEBUG)
-
-
-def store_weekly_bows(corpus_with_dates: list[tuple[date, list[tuple[int, int]]]]):
-    """
-    Saves BoW documents grouped by ISO week as STTM .txt files.
-    One file per week: each line is a document with "word_id:count" entries.
-    """
-    dir_path = os.path.join(WEEKLY_BOWS_DIR, NEWS_PUBLISHER.value)
-    os.makedirs(dir_path, exist_ok=True)
-    weeks = defaultdict(list)
-
-    for d, bow in corpus_with_dates:
-        year, week, _ = d.isocalendar()
-        weeks[(year, week)].append(bow)
-
-    for (year, week), docs in sorted(weeks.items()):
-        file_path = os.path.join(dir_path, f"{year}_{week:02d}.txt")
-        logging.info(f"Writing {len(docs)} documents to {file_path}")
-        with open(file_path, "w") as f:
-            for doc in docs:
-                line = " ".join(f"{word_id}:{count}" for word_id, count in doc)
-                f.write(line + "\n")
-
-
-def load_weekly_bows() -> dict[tuple[int, int], list[list[tuple[int, int]]]]:
-    # maps (year, week) to list of BoW (one for each article in that week)
-    weekly_bows: dict[tuple[int, int], list[list[tuple[int, int]]]] = {}
-    path = Path(WEEKLY_BOWS_DIR) / NEWS_PUBLISHER.value
-    for file in sorted(path.glob("*.txt")):
-        stem = file.stem
-        year, week = map(int, stem.split("_"))
-
-        docs: list[list[tuple[int, int]]] = []
-        with file.open("r") as f:
-            for line in f:
-                bow = [(int(w.split(":")[0]), int(w.split(":")[1])) for w in line.strip().split()]
-                docs.append(bow)
-
-        weekly_bows[(year, week)] = docs
-
-    return weekly_bows
 
 
 def compute_weekly_topic_vectors_old(
         weekly_bows: dict[tuple[int, int], list[list[tuple[int, int]]]],
-        topic_model: LdaModel
+        topic_model: LdaModel,
 ) -> pd.DataFrame:
-    """
-    Computes a K-dimensional topic vector for each week by averaging
-    topic distributions of all documents in that week.
-
-    Returns:
-        DataFrame indexed by (year, week), with columns topic_0, ..., topic_K
-    """
     records = []
 
     for (year, week), bows in tqdm(weekly_bows.items()):
@@ -88,7 +37,7 @@ def compute_weekly_topic_vectors_old(
 
 def compute_weekly_topic_vectors(
         bows: list[list[tuple[int, int]]],
-        topic_model: LdaModel
+        topic_model: LdaModel,
 ) -> np.ndarray:
     doc_topic_matrix = np.zeros((len(bows), topic_model.num_topics))
     for i in range(len(bows)):
@@ -99,7 +48,7 @@ def compute_weekly_topic_vectors(
 
 def align_weekly_topics_and_returns(
         topic_vectors: pd.DataFrame,
-        returns: pd.Series
+        returns: pd.Series,
 ) -> tuple[np.ndarray, np.ndarray, pd.MultiIndex]:
     if returns.name is None:
         returns.name = "market_return"
@@ -115,87 +64,49 @@ def align_weekly_topics_and_returns(
     return topic_matrix, market_returns, common_index
 
 
-def compute_topic_return_correlations(
-        topic_matrix: np.ndarray,
-        returns: np.ndarray
-) -> np.ndarray:
-    """
-    Compute Pearson correlation between each topic time series and the market returns.
-    topic_matrix: shape (num_weeks, num_topics)
-    returns: shape (num_weeks,)
-    Returns:
-        correlations: np.ndarray shape (num_topics,)
-    """
-    correlations = np.array([pearsonr(topic_matrix[:, i], returns)[0] for i in range(topic_matrix.shape[1])])
-    return correlations
-
-
-def store_sttm_correlation_vector(correlations: np.ndarray, ticker: str):
-    output_path = os.path.join(STTM_INDICES_DIR, f"sttm_correlations_{ticker}.csv")
-    df = pd.DataFrame({'correlation': correlations})
-    df.to_csv(output_path, index_label='topic')
-
-
-def load_sttm_correlation_vector(ticker: str) -> np.ndarray:
-    path = os.path.join(STTM_INDICES_DIR, f"sttm_correlations_{ticker}.csv")
-    return pd.read_csv(path, index_col='topic')['correlation'].values
-
-
-def store_sttm_index(
+def store_topic_tonalities(
         ticker: str,
-        sttm_index: np.ndarray,
-        aligned_returns: pd.Series,
-        aligned_keys: list[tuple[int, int]],
+        tonality: np.ndarray,
         start_year: int,
         end_year: int,
 ):
-    # TODO: will probably have to make this yyyy-ww as it expands
     years_range_str = get_year_range_str(start_year, end_year)
-    dir_path = os.path.join(STTM_INDICES_DIR, years_range_str)
+    dir_path = os.path.join(TOPIC_TONALITIES_DIR, years_range_str)
     os.makedirs(dir_path, exist_ok=True)
-    file_path = os.path.join(dir_path, f"sttm_index_{ticker}.pkl.gz")
-    with gzip.open(file_path, 'wb') as f:
-        pickle.dump({
-            'sttm_index': sttm_index,
-            'aligned_returns': aligned_returns,
-            'aligned_keys': aligned_keys,
-        }, f)
+    file_path = os.path.join(dir_path, f"topic_tonalities_{ticker}.npy")
+    np.save(file_path, tonality)
 
 
-def load_sttm_index(
+def load_topic_tonalities(
         ticker: str,
         start_year: int,
-        end_year: int
-) -> tuple[
-    np.ndarray, pd.Series, list[tuple[int, int]]
-]:
+        end_year: int,
+) -> np.ndarray:
     years_range_str = get_year_range_str(start_year, end_year)
-    file_path = os.path.join(STTM_INDICES_DIR, f"sttm_index_{ticker}_{years_range_str}.pkl.gz")
-
-    with gzip.open(file_path, 'rb') as f:
-        data = pickle.load(f)
-
-    sttm_index = data['sttm_index']
-    aligned_returns = data['aligned_returns']
-    aligned_keys = data['aligned_keys']
-
-    return sttm_index, aligned_returns, aligned_keys
+    file_path = os.path.join(TOPIC_TONALITIES_DIR, years_range_str, f"topic_tonalities_{ticker}.npy")
+    return np.load(file_path)
 
 
-def normalize_sttm(raw_sttm: np.ndarray, returns: pd.Series) -> np.ndarray:
-    """
-    Normalize STTM index using a logistic regression fitted to the direction of returns.
-    Returns values in [0, 1], interpreted as probability of upward market movement.
-    """
-    from sklearn.linear_model import LogisticRegression
+def compute_tonal_topic_stream(
+        tonalities: np.ndarray,
+        bows: list[list[tuple[int, int]]],
+        time_inds: list[list[int]],
+        weekly_keys: list[tuple[int, int]],
+        lda_model: LdaModel,
+        weekly_returns: pd.Series,
+) -> tuple[np.ndarray, list[tuple[int, int]], list[tuple[int, int]]]:
+    weekly_key_tuples = [tuple(k) for k in weekly_keys]
+    weekly_return_keys = set(weekly_returns.index.to_list())
+    aligned_keys = sorted(set(weekly_key_tuples) & weekly_return_keys)
+    aligned_time_inds = [time_inds[weekly_key_tuples.index(k)] for k in aligned_keys]
 
-    X = raw_sttm.reshape(-1, 1)
-    y = (returns.values > 0).astype(int)
+    logging.info("Building topic tonality and significant words ...")
 
-    clf = LogisticRegression()
-    clf.fit(X, y)
+    doc_topics_matrix = compute_weekly_topic_vectors(bows, lda_model)
+    topic_stream = get_topic_stream(doc_topics_matrix, aligned_time_inds)
+    tonal_topic_stream = topic_stream * tonalities
 
-    return clf.predict_proba(X)[:, 1]
+    return tonal_topic_stream, weekly_key_tuples, aligned_keys
 
 
 def store_tonal_topic_stream(
@@ -214,8 +125,99 @@ def store_tonal_topic_stream(
 def load_tonal_topic_stream(
         ticker: str,
         start_year: int,
-        end_year: int
+        end_year: int,
 ) -> np.ndarray:
     years_range_str = get_year_range_str(start_year, end_year)
     file_path = os.path.join(TTS_DIR, years_range_str, f"tts_{ticker}.npy")
     return np.load(file_path)
+
+
+def compute_topic_return_correlations(
+        topic_matrix: np.ndarray,
+        returns: np.ndarray,
+) -> np.ndarray:
+    correlations = np.array([pearsonr(topic_matrix[:, i], returns)[0] for i in range(topic_matrix.shape[1])])
+    return correlations
+
+
+def sigmoid(x, a, b):
+    z = a * x + b
+    return np.where(
+        z >= 0,
+        1 / (1 + np.exp(-z)),
+        np.exp(z) / (1 + np.exp(z))
+    )
+
+
+def fit_sigmoid_from_train_old(sttm_raw: np.ndarray):
+    x = np.sort(sttm_raw)
+    y = np.linspace(0, 1, len(x))
+    params, _ = curve_fit(sigmoid, x, y, maxfev=10000)
+    return params
+
+
+def fit_sigmoid_from_train(sttm_raw: np.ndarray, returns: np.ndarray):
+    if set(np.unique(returns)) == {-1, 1}:
+        y = (returns + 1) / 2
+    else:
+        y = returns
+
+    p0 = [1.0, 0.0]
+
+    popt, _ = curve_fit(sigmoid, sttm_raw, y, p0=p0, maxfev=10000)
+    a, b = popt
+    return a, b
+
+
+def normalize_sttm_old(raw_sttm: np.ndarray, returns: pd.Series) -> np.ndarray:
+    from sklearn.linear_model import LogisticRegression
+
+    X = raw_sttm.reshape(-1, 1)
+    y = (returns.values > 0).astype(int)
+
+    clf = LogisticRegression()
+    clf.fit(X, y)
+
+    return clf.predict_proba(X)[:, 1]
+
+
+def store_sttm_data(
+        ticker: str,
+        sttm_index: pd.Series,
+        sig_param_a: float,
+        sig_param_b: float,
+        start_year: int,
+        end_year: int,
+):
+    years_range_str = get_year_range_str(start_year, end_year)
+    dir_path = os.path.join(STTM_INDICES_DIR, years_range_str)
+    os.makedirs(dir_path, exist_ok=True)
+    file_path = os.path.join(dir_path, f"sttm_index_{ticker}.pkl.gz")
+    with gzip.open(file_path, 'wb') as f:
+        pickle.dump({
+            'sttm_index': sttm_index,
+            'sig_param_a': sig_param_a,
+            'sig_param_b': sig_param_b,
+        }, f)
+
+
+def load_sttm_data(
+        ticker: str,
+        start_year: int,
+        end_year: int,
+) -> tuple[
+    pd.Series,
+    float,
+    float
+]:
+    years_range_str = get_year_range_str(start_year, end_year)
+    file_path = os.path.join(STTM_INDICES_DIR, years_range_str, f"sttm_index_{ticker}.pkl.gz")
+
+    with gzip.open(file_path, 'rb') as f:
+        data = pickle.load(f)
+
+    sttm_index = data['sttm_index']
+    a = data['sig_param_a']
+    b = data['sig_param_b']
+
+    return sttm_index, a, b

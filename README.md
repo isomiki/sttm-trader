@@ -5,22 +5,80 @@ https://peerj.com/articles/cs-1156/
 
 This repo contains code for the article. It includes some limited data as well.
 
-- `core/` contains all python scripts for the article.
+- `core/` contains all python code and scripts.
 
-- `data/sample/market_series/` contains the original limited sample data provided by the authors.
+- `core/lib/unused/` contains some unused original code from the paper authors.
 
 - `data/raw/` contains raw news and market series data. Not included. Place your raw data here.
 
-Other directories will be created in `data/` during operation.
+Expected data structure:
 
-## How to run this code:
+```
+news
+├── kommersant
+├── 2016-01-01
+│   ├── 0001__2016-01-01.txt
+│   ├── 0002__2016-01-01.txt
+│   ├── 0003__2016-01-01.txt
+│   └── 0004__2016-01-01.txt
+...
+├── 2016-01-02
+├── 2016-01-04
+...
+```
+
+```
+market_series
+├── AFKS.xlsx
+├── AFLT.xlsx
+├── ALRS.xlsx
+...
+```
+
+Inside `data/` the bash script `fix_file_names` renames the news files to pad their sequence numbers for correct
+sorting.
+
+Other directories will be created in `data/` during runtime.
+
+## How to run it:
 
 > TODO: add instructions for defining news publisher dirs. Also make it simpler.
 
-`py -m core.run_news_preprocessing` processes your news data and stores output in `data/preprocessed_news/`.
+1. Config
 
-`py -m core.run_lda_modeling` builds LDA models and stores output in `data/sttm_weekly_bows/` and `data/models/`.
+   Open `core/config.py` and define your training years range, depending on your data.
+   The system will automatically find the dates with overlapping news and market data.
 
-`py -m core.run_sttm_lda_computation` builds the STTM index and stores output in `data/sttm_index/`.
+
+2. Training
+
+   Run the training scripts. Just run them in sequence and check if the data they generate seems clean or malformed.
+
+   `py -m core.run_news_preprocessing` processes your news data and stores output in `data/preprocessed_news/`.
+
+   `py -m core.run_lda_modeling` builds LDA models and stores output in and `data/models/`.
+
+   `py -m core.run_sttm_training` builds the STTM index and stores output in a few directories under `data/`.
+
+
+3. Testing
+
+   First open `core/run_backtest.py` and around the start, configure which training dataset you want to use and on which
+   data you want to run the test (change `_TRAINED_DATASET_START_YEAR`, `_TRAINED_DATASET_END_YEAR` and `_TEST_YEAR`).
+
+   `py -m core.run_backtest` runs the backtest and stores data in `data/backtest_results/`. It will also store run logs
+   in `logs/`.
+
+
+4. Statistics
+
+   Open `core/run_results_calc.py` and specify the years from which you want to consider results (edit
+   `_RESULTS_YEARS`).
+
+   `py -m core.run_results_calc` calculates statistics for your results - mean weekly returns, annualized returns,
+   z-score and p-value. Output is stored in `data/aggregated_results/`.
+
+---
+
 
 The original repo published by the authors is [here](https://github.com/hse-scila/-STTM).

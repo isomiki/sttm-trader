@@ -42,13 +42,33 @@ Other directories will be created in `data/` during runtime.
 
 ## How to run it:
 
-1. Config
+
+1. Setup
+
+   Install python and pip.
+
+   Then create a virtual python environment inside this project:
+   
+   `python3.9 -m venv .venv`
+
+   Note: the project was made using Python 3.9, but using any `python3` should also work.
+   
+   Activate the virtual environment:
+   
+   `source .venv/bin/activate`
+   
+   Install requirements:
+   
+   `pip install -r requirements.txt`
+
+
+2. Config
 
    Open `core/config.py` and define your training years range, depending on your data.
    The system will automatically find the dates with overlapping news and market data.
 
 
-2. Training
+3. Training
 
    Run the training scripts. Just run them in sequence and check if the data they generate seems clean or malformed.
 
@@ -59,7 +79,7 @@ Other directories will be created in `data/` during runtime.
    `py -m core.run_sttm_training` builds the STTM index and stores output in a few directories under `data/`.
 
 
-3. Testing
+4. Testing
 
    First open `core/run_backtest.py` and around the start, configure which training dataset you want to use and on which
    data you want to run the test (change `_TRAINED_DATASET_START_YEAR`, `_TRAINED_DATASET_END_YEAR` and `_TEST_YEAR`).
@@ -68,7 +88,7 @@ Other directories will be created in `data/` during runtime.
    in `logs/`.
 
 
-4. Statistics
+5. Statistics
 
    Open `core/run_results_calc.py` and specify the years from which you want to consider results (edit
    `_RESULTS_YEARS`).

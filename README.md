@@ -42,8 +42,6 @@ Other directories will be created in `data/` during runtime.
 
 ## How to run it:
 
-> TODO: add instructions for defining news publisher dirs. Also make it simpler.
-
 1. Config
 
    Open `core/config.py` and define your training years range, depending on your data.

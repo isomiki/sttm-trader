@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from gensim.models import LdaModel
 from scipy.optimize import curve_fit
+from scipy.special import expit
 from scipy.stats import pearsonr
 from tqdm import tqdm
 
@@ -100,8 +101,6 @@ def compute_tonal_topic_stream(
     aligned_keys = sorted(set(weekly_key_tuples) & weekly_return_keys)
     aligned_time_inds = [time_inds[weekly_key_tuples.index(k)] for k in aligned_keys]
 
-    logging.info("Building topic tonality and significant words ...")
-
     doc_topics_matrix = compute_weekly_topic_vectors(bows, lda_model)
     topic_stream = get_topic_stream(doc_topics_matrix, aligned_time_inds)
     tonal_topic_stream = topic_stream * tonalities
@@ -142,11 +141,14 @@ def compute_topic_return_correlations(
 
 def sigmoid(x, a, b):
     z = a * x + b
-    return np.where(
-        z >= 0,
-        1 / (1 + np.exp(-z)),
-        np.exp(z) / (1 + np.exp(z))
-    )
+
+    # return np.where(
+    #     z >= 0,
+    #     1 / (1 + np.exp(-z)),
+    #     np.exp(z) / (1 + np.exp(z))
+    # )
+
+    return expit(a * x + b)
 
 
 def fit_sigmoid_from_train_old(sttm_raw: np.ndarray):

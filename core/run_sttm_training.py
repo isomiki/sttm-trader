@@ -162,12 +162,17 @@ async def _process_ticker(
         return None
 
     # Tonalities
-    topic_tonalities, aligned_keys, aligned_returns = _compute_tonalities_for_ticker(dictionary,
+    try:
+        topic_tonalities, aligned_keys, aligned_returns = _compute_tonalities_for_ticker(dictionary,
                                                                                      bows,
                                                                                      time_inds,
                                                                                      weekly_keys,
                                                                                      lda_model,
                                                                                      weekly_returns_for_ticker)
+    except Exception as e:
+        tqdm.write(f"Skipping {file_name} due to error: e")
+        return None
+
     store_topic_tonalities(ticker, topic_tonalities, TRAINING_START_YEAR, TRAINING_END_YEAR)
 
     # TTS
@@ -177,7 +182,6 @@ async def _process_ticker(
                                                                           weekly_keys,
                                                                           lda_model,
                                                                           weekly_returns_for_ticker)
-    logging.info(f"Aligned keys (TTS): {aligned_keys_tts}")
     store_tonal_topic_stream(ticker, tts, TRAINING_START_YEAR, TRAINING_END_YEAR)
 
     # STTM
@@ -189,7 +193,6 @@ async def _process_ticker(
         index=pd.MultiIndex.from_tuples(aligned_keys, names=["year", "week"])
     )
     aligned_keys = sttm_series.index.intersection(weekly_returns_for_ticker.index)
-    logging.debug(f"Aligned keys (series): {aligned_keys}")
     aligned_sttm = sttm_series.loc[aligned_keys].to_numpy()
     aligned_returns_labels = (aligned_returns.to_numpy() > 0).astype(int)
     sig_param_a, sig_param_b = fit_sigmoid_from_train(aligned_sttm, aligned_returns_labels)

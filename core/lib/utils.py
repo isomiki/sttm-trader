@@ -47,8 +47,21 @@ def get_min_max_dates(start_year: int, end_year: int) -> tuple[date, date]:
     if market_data.empty:
         raise Exception(f"No data found for {start_date} to {end_date}")
 
-    first_date_in_market = market_data.index[0]
-    last_date_in_market = market_data.index[-1]
+    # TODO: minor improvement - first market week is not used, we can align with first news week instead.
+    first_date_in_market = market_data.index[0].date()
+    last_date_in_market = market_data.index[-1].date()
+
+    first_iso_date_in_start_year, last_iso_date_in_end_year = iso_week_bounds(start_year, end_year)
+
+    min_date = max(first_iso_date_in_start_year, first_date_in_market)
+    max_date = min(last_iso_date_in_end_year, last_date_in_market)
+
+    return min_date, max_date
+
+
+def iso_week_bounds(start_year: int, end_year: int) -> tuple[date, date]:
+    start_date = pd.Timestamp(start_year, 1, 1)
+    end_date = pd.Timestamp(end_year, 12, 31)
 
     current = start_date
     while current.isocalendar()[0] != start_year:
@@ -60,7 +73,4 @@ def get_min_max_dates(start_year: int, end_year: int) -> tuple[date, date]:
         current -= timedelta(days=1)
     last_date_in_end_year = current
 
-    min_date = max(first_date_in_start_year, first_date_in_market)
-    max_date = min(last_date_in_end_year, last_date_in_market)
-
-    return min_date.date(), max_date.date()
+    return first_date_in_start_year.date(), last_date_in_end_year.date()

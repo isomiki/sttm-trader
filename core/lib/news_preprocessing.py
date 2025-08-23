@@ -6,7 +6,7 @@ import re
 import string
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from pathlib import Path
 from typing import Optional, cast
 
@@ -18,6 +18,7 @@ from tqdm import tqdm
 from core.config import MYSTEM_PATH, RAW_NEWS_DIR, PREPROCESSED_NEWS_DIR
 from core.lib.news_publisher import NewsPublisher
 from core.lib.utils import get_year_range_str
+from core.lib.utils import iso_week_bounds
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -194,11 +195,7 @@ def store_preprocessed_news(
     os.makedirs(docs_dir, exist_ok=True)
     os.makedirs(years_range_dir, exist_ok=True)
 
-    for d, tokens in docs:
-        date_str = d.strftime("%Y-%m-%d")
-        doc_path = os.path.join(docs_dir, f"{date_str}.pkl")
-        with open(doc_path, "wb") as f:
-            pickle.dump(tokens, f)
+    store_preprocessed_news_docs(news_publisher, docs)
 
     dictionary_path = os.path.join(years_range_dir, f"dictionary.gensim")
     dictionary.save(dictionary_path)
@@ -226,7 +223,7 @@ def load_preprocessed_news(
     Dictionary,
     list[list[tuple[int, int]]],
     list[list[int]],
-    list[tuple[int, int]]
+    list[tuple[int, int]],
 ]:
     years_range_str = get_year_range_str(start_year, end_year)
     base_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value)
@@ -259,3 +256,48 @@ def load_preprocessed_news(
             raise ValueError("weekly_keys is not a list")
 
     return dictionary, bows, time_inds, weekly_keys
+
+
+def store_preprocessed_news_docs(
+        news_publisher: NewsPublisher,
+        docs: list[tuple[date, list[str]]],
+):
+    docs_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value, "docs")
+    os.makedirs(docs_dir, exist_ok=True)
+    for d, tokens in docs:
+        date_str = d.strftime("%Y-%m-%d")
+        doc_path = os.path.join(docs_dir, f"{date_str}.pkl")
+        with open(doc_path, "wb") as f:
+            pickle.dump(tokens, f)
+
+
+def load_preprocessed_news_docs(
+        news_publisher: NewsPublisher,
+        year: int,
+) -> list[tuple[date, list[str]]] or None:
+    docs_dir = os.path.join(PREPROCESSED_NEWS_DIR, news_publisher.value, "docs")
+
+    # Short circuit if no dir for given year
+    has_year = any(name.startswith(str(year)) and os.path.isfile(os.path.join(docs_dir, name))
+                   for name in os.listdir(docs_dir))
+    if not has_year:
+        logging.warning(f"No docs found for {news_publisher.value} in {year}")
+        return None
+
+    start_date, end_date = iso_week_bounds(year, year)
+    docs: list[tuple[date, list[str]]] = []
+
+    date_itr = start_date
+    while date_itr <= end_date:
+        date_str = date_itr.strftime("%Y-%m-%d")
+        file_for_date = os.path.join(docs_dir, f"{date_str}.pkl")
+        try:
+            with open(file_for_date, "rb") as f:
+                tokens = pickle.load(f)
+                docs.append((date_itr, tokens))
+        except FileNotFoundError:
+            logging.warning(f"Failed to load doc for {date_str} (missing or corrupted file).")
+        finally:
+            date_itr += timedelta(days=1)
+
+    return docs

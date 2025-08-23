@@ -1,6 +1,5 @@
 import logging
 import os.path
-from datetime import datetime
 
 import numpy as np
 import pandas as pd

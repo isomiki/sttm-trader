@@ -23,20 +23,6 @@ from core.lib.sttm_lda import store_tonal_topic_stream
 from core.lib.sttm_lda import store_topic_tonalities, compute_tonal_topic_stream
 from core.lib.utils import ticker_from_file_name, get_min_max_dates
 
-# Force logging to file
-# timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-# logs_dir = "./logs"
-# log_path = os.path.join(logs_dir, f"tts_sttm_computation_{timestamp}.log")
-# os.makedirs(logs_dir, exist_ok=True)
-# # logging.basicConfig(level=logging.INFO)
-# for handler in logging.root.handlers[:]:
-#     logging.root.removeHandler(handler)
-# logging.basicConfig(
-#     filename=log_path,
-#     level=logging.DEBUG,
-#     filemode="a",
-#     format="%(asctime)s - %(levelname)s - %(message)s",
-# )
 logging.basicConfig(level=logging.DEBUG)
 
 
@@ -164,11 +150,11 @@ async def _process_ticker(
     # Tonalities
     try:
         topic_tonalities, aligned_keys, aligned_returns = _compute_tonalities_for_ticker(dictionary,
-                                                                                     bows,
-                                                                                     time_inds,
-                                                                                     weekly_keys,
-                                                                                     lda_model,
-                                                                                     weekly_returns_for_ticker)
+                                                                                         bows,
+                                                                                         time_inds,
+                                                                                         weekly_keys,
+                                                                                         lda_model,
+                                                                                         weekly_returns_for_ticker)
     except Exception as e:
         tqdm.write(f"Skipping {file_name} due to error: e")
         return None

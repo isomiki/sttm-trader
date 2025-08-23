@@ -133,7 +133,6 @@ def _compute_sttm_indices(
 
     for t in tqdm(tickers_list):
         trained_tonalities = trained_tonalities_map[t]
-        # logging.debug(f"Trained tonalities shape: {trained_tonalities.shape}")
         test_weekly_returns = test_returns_map[t]
         test_tts, _, aligned_keys = compute_tonal_topic_stream(trained_tonalities,
                                                                test_bows,
@@ -141,7 +140,6 @@ def _compute_sttm_indices(
                                                                test_weekly_keys,
                                                                trained_lda_model,
                                                                test_weekly_returns)
-        # logging.debug(f"Test TTS shape for {t}: {test_tts.shape}")
 
         test_sttm_raw = test_tts.sum(axis=1)
         # sttm_norm = (sttm_raw - sttm_raw.mean()) / sttm_raw.std(ddof=0)

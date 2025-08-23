@@ -1,44 +1,11 @@
-# STTM: an efficient approach to estimating news impact on stock movement direction
+# STTM Trader
 
-Article link:
+ML model and tool which looks at topics in the news and makes predictions of stock price movements which can be used for trading. The project is an extension of STTM, an approach which detects the association between topics in the news and stock price movements. This project extends that by using the association as signal and suggesting trades.
+
+I also made a trading simulation (backtest) to assess the performance. In my experience it's very noisy, but there are some promising results when using Kommersant news and data before 2022 (Russo-Ukrainian war).
+
+Inspired by STTM. Article link:
 https://peerj.com/articles/cs-1156/
-
-This repo contains code for the article. It includes some limited data as well.
-
-- `core/` contains all python code and scripts.
-
-- `core/lib/unused/` contains some unused original code from the paper authors.
-
-- `data/raw/` contains raw news and market series data. Not included. Place your raw data here.
-
-Expected data structure:
-
-```
-news
-├── kommersant
-├── 2016-01-01
-│   ├── 0001__2016-01-01.txt
-│   ├── 0002__2016-01-01.txt
-│   ├── 0003__2016-01-01.txt
-│   └── 0004__2016-01-01.txt
-...
-├── 2016-01-02
-├── 2016-01-04
-...
-```
-
-```
-market_series
-├── AFKS.xlsx
-├── AFLT.xlsx
-├── ALRS.xlsx
-...
-```
-
-Inside `data/` the bash script `fix_file_names` renames the news files to pad their sequence numbers for correct
-sorting.
-
-Other directories will be created in `data/` during runtime.
 
 ## How to run it:
 
@@ -70,12 +37,36 @@ Other directories will be created in `data/` during runtime.
 
    - On Linux/macOS make sure to mark it executable: `chmod +x mystem`. 
 
+   #### Data
+
+Place raw news and market series data in `data/raw/`. The data can be found online or by contacting me.
+
+Expected structure of `data/raw/`:
+
+```
+data/raw
+├── market_series
+│   ├── AFKS.xlsx
+│   ├── AFLT.xlsx
+│   ├── ALRS.xlsx
+│   ...
+└── news
+    └── kommersant
+        ├── 2016-01-01
+        │   ├── 0001__2016-01-01.txt
+        │   ├── 0002__2016-01-01.txt
+        │   ├── 0003__2016-01-01.txt
+        │   ...
+        ├── 2016-01-02
+        ├── 2016-01-04
+        ...
+```
+Make sure the news file names have sequence numbers padded to have 4 digits, otherwise they will not be parsed in the correct order. You can use the bash script `data/fix_file_names` to fix this.
 
 2. **Config**
 
    Open `core/config.py` and define your training years range, depending on your data.
    The system will automatically find the dates with overlapping news and market data.
-
 
 3. **Training**
 
@@ -88,7 +79,7 @@ Other directories will be created in `data/` during runtime.
    - `python -m core.run_sttm_training` builds the STTM index and stores output in a few directories under `data/`.
 
 
-4. **Testing**
+4. **Trading simulation**
 
    - Open `core/run_backtest.py` and around the start, configure which training dataset you want to use and on which
    data you want to run the test (change `_TRAINED_DATASET_START_YEAR`, `_TRAINED_DATASET_END_YEAR` and `_TEST_YEAR`).
@@ -96,8 +87,7 @@ Other directories will be created in `data/` during runtime.
    - `python -m core.run_backtest` runs the backtest and stores data in `data/backtest_results/`. It will also store run logs
    in `logs/`.
 
-
-5. **Statistics**
+5. **Results and statistics**
 
    - Open `core/run_results_calc.py` and specify the years from which you want to consider results (edit
    `_RESULTS_YEARS`).

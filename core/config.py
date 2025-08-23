@@ -4,8 +4,8 @@ from core.lib.news_publisher import NewsPublisher
 NEWS_PUBLISHER = NewsPublisher.KOMMERSANT
 
 # Range of years to use for training (inclusive).
-TRAINING_START_YEAR = 2025
-TRAINING_END_YEAR = 2025
+TRAINING_START_YEAR = 2013
+TRAINING_END_YEAR = 2023
 
 # Data paths, both input and output.
 RAW_NEWS_DIR = "./data/raw/news"
